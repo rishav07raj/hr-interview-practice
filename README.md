@@ -2,7 +2,7 @@
 
 Maine ye project placement prep ke liye banaya. HR round mein STAR method se answer dena mujhe mushkil lagta tha, to socha ek chhota bot bana doon jo mere answers check kare.
 
-**Live link:** https://rishav07raj.github.io/hr-interview-bot/
+**Live link:** https://rishav07raj.github.io/hr-interview-practice/
 
 ## Kya kar sakta hai
 
