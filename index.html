@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HR Interview Practice Bot</title>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      height: 100vh;
+      overflow: hidden;
+      font-family: "VT323", monospace;
+      background: #7ec8ff; /* sky */
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    /* ---- sky: blocky clouds ---- */
+    .cloud {
+      position: fixed;
+      width: 16px;
+      height: 16px;
+      background: #fff;
+      box-shadow: 16px 0 #fff, 32px 0 #fff, 48px 0 #fff, 16px -16px #fff, 32px -16px #fff;
+      transform: scale(2);
+      animation: drift 70s linear infinite;
+      z-index: 0;
+    }
+    @keyframes drift {
+      from { transform: translateX(-20vw) scale(2); }
+      to   { transform: translateX(120vw) scale(2); }
+    }
+
+    /* ---- ground: dirt with grass on top ---- */
+    .ground {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 96px;
+      background-color: #8b5a2b;
+      background-image:
+        linear-gradient(45deg, #7a4d24 25%, transparent 25%, transparent 75%, #7a4d24 75%),
+        linear-gradient(45deg, #7a4d24 25%, transparent 25%, transparent 75%, #7a4d24 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 8px 8px;
+      z-index: 0;
+    }
+    .ground::before {
+      content: "";
+      position: absolute;
+      top: -16px;
+      left: 0;
+      right: 0;
+      height: 16px;
+      background-color: #5fa335;
+      background-image: repeating-linear-gradient(90deg, #4c8a27 0 16px, transparent 16px 32px);
+    }
+
+    /* ---- floating xp-orb dots (JS makes them) ---- */
+    .orb {
+      position: fixed;
+      bottom: 120px;
+      width: 8px;
+      height: 8px;
+      background: #9dff4a;
+      box-shadow: 0 0 8px #9dff4a;
+      animation: floatUp linear infinite;
+      z-index: 0;
+    }
+    @keyframes floatUp {
+      0%   { transform: translateY(0); opacity: 0; }
+      10%  { opacity: 1; }
+      100% { transform: translateY(-80vh); opacity: 0; }
+    }
+
+    /* ---- chat panel, styled like an inventory screen ---- */
+    .chat-box {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 620px;
+      height: 88vh;
+      max-height: 720px;
+      margin: 16px;
+      background: #c6c6c6;
+      border: 4px solid #000;
+      box-shadow: inset 4px 4px 0 #fff, inset -4px -4px 0 #555;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: #373737;
+      color: #fff;
+      padding: 14px 16px;
+      font-family: "Press Start 2P", monospace;
+      font-size: 12px;
+      border-bottom: 4px solid #000;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-shadow: 2px 2px 0 #000;
+    }
+    header canvas,
+    .option-btn canvas {
+      width: 24px;
+      height: 24px;
+      image-rendering: pixelated;
+    }
+
+    #messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .msg {
+      max-width: 85%;
+      padding: 8px 12px;
+      font-size: 20px;
+      line-height: 1.2;
+      border: 3px solid #000;
+      white-space: pre-wrap;
+      animation: pop 0.2s steps(3);
+    }
+    @keyframes pop {
+      from { transform: scale(0.9); opacity: 0; }
+      to   { transform: scale(1);   opacity: 1; }
+    }
+    .bot  { background: #373737; color: #fff; align-self: flex-start; box-shadow: inset 2px 2px 0 #555; }
+    .user { background: #4d7f2e; color: #fff; align-self: flex-end; }
+
+    /* ---- option buttons with icons ---- */
+    #options {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 0 14px 12px;
+    }
+    #options:empty { display: none; }
+    .option-btn {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      text-transform: uppercase;
+    }
+
+    /* ---- regular buttons (Minecraft-style grey) ---- */
+    button {
+      font-family: "Press Start 2P", monospace;
+      font-size: 10px;
+      color: #fff;
+      background: #8b8b8b;
+      border: 3px solid #000;
+      box-shadow: inset 3px 3px 0 #c6c6c6, inset -3px -3px 0 #555;
+      text-shadow: 2px 2px 0 #3f3f3f;
+      padding: 10px 12px;
+      cursor: pointer;
+    }
+    button:hover { background: #a7a7f0; }
+    button:active { box-shadow: inset 3px 3px 0 #555, inset -3px -3px 0 #c6c6c6; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* ---- text input at the bottom ---- */
+    #input-area {
+      display: flex;
+      gap: 8px;
+      padding: 12px;
+      border-top: 4px solid #000;
+    }
+    #user-input {
+      flex: 1;
+      font-family: "VT323", monospace;
+      font-size: 20px;
+      padding: 8px;
+      background: #000;
+      color: #fff;
+      border: 3px solid #555;
+      outline: none;
+    }
+    #user-input:focus { border-color: #fff; }
+    #user-input::placeholder { color: #888; }
+    #user-input:disabled { opacity: 0.5; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .cloud, .msg { animation: none; }
+      .orb { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="cloud" style="top: 12%; animation-delay: -10s;"></div>
+  <div class="cloud" style="top: 24%; animation-delay: -40s;"></div>
+  <div class="cloud" style="top: 6%;  animation-delay: -55s;"></div>
+  <div class="ground"></div>
+
+  <div class="chat-box">
+    <header>
+      <span id="title-icon"></span>
+      HR INTERVIEW BOT
+    </header>
+    <div id="messages"></div>
+    <div id="options"></div>
+    <div id="input-area">
+      <input type="text" id="user-input" placeholder="type here..." autocomplete="off">
+      <button id="send-btn">SEND</button>
+    </div>
+    <input type="file" id="resume-file" accept=".txt" hidden>
+  </div>
+
+  <script>
+    // ===== 1. PIXEL ICONS =====
+    // Har icon 8x8 ka grid hai. Letter ka color neeche palette mein hai.
+    const ICONS = {
+      grass: {
+        rows: [
+          "GGGGGGGG",
+          "GgGGGgGG",
+          "GGGGgGGG",
+          "gGGGGGgG",
+          "DDDDDDDD",
+          "DdDDDDdD",
+          "DDDdDDDD",
+          "DDDDdDDD"
+        ],
+        colors: { G: "#6aa53a", g: "#4f8a2a", D: "#8b5e3c", d: "#6b4428" }
+      },
+      diamond: {
+        rows: [
+          "..cccc..",
+          ".cCCCCc.",
+          "cCWWCCCc",
+          "cCWCCCCc",
+          "cCCCCCcc",
+          ".cCCCCc.",
+          "..cCCc..",
+          "...cc..."
+        ],
+        colors: { c: "#2fb8b0", C: "#5cf0e6", W: "#e6fffd" }
+      },
+      paper: {
+        rows: [
+          "SKKKKKKK",
+          "SKPPPPPK",
+          "SKPLLLPK",
+          "SKPPPPPK",
+          "SKPLLPPK",
+          "SKPPPPPK",
+          "SKPPPPPK",
+          "SKKKKKKK"
+        ],
+        colors: { S: "#3e2310", K: "#6b3e1a", P: "#f5e9c8", L: "#9a8a6a" }
+      }
+    };
+
+    // ===== 2. QUESTIONS =====
+    // Yahan questions badal sakte ho. Placement ke liye normal behavioural questions hain.
+    const placementQuestions = [
+      "Describe a time you worked in a team and disagreed with someone. How did you handle it?",
+      "Tell me about a project you are proud of. What was your role?",
+      "Describe a time you made a mistake. What did you learn from it?",
+      "Tell me about a time you had to learn something new quickly."
+    ];
+
+    const internshipQuestions = [
+      "Tell me about a project from college that you built. What did you do yourself?",
+      "Describe a time you had to learn a new tool or language quickly for a task.",
+      "Describe a time you had to meet a tight deadline. How did you manage it?",
+      "Describe a time you received feedback you did not agree with. How did you respond?"
+    ];
+
+    const RESUME_QUESTION = "Pick the most important project on your resume and walk me through it using the STAR method.";
+
+    // Buttons jo screen pe dikhte hain
+    const MODE_ITEMS = [
+      { label: "Internship", icon: "grass" },
+      { label: "Placement", icon: "diamond" }
+    ];
+    const RESUME_ITEM = { label: "Upload my resume", icon: "paper" };
+
+    // ===== 3. PAGE ELEMENTS AND STATE =====
+    const messagesDiv = document.getElementById("messages");
+    const optionsDiv = document.getElementById("options");
+    const input = document.getElementById("user-input");
+    const sendBtn = document.getElementById("send-btn");
+    const resumeInput = document.getElementById("resume-file");
+
+    let stage = "mode";   // "mode" (choose), "practice", or "done"
+    let questions = [];
+    let current = 0;      // kaunse question pe hain
+    let totalScore = 0;
+    let answered = 0;
+    let resumeText = "";  // upload ki hui resume ka text
+
+    // ===== 4. SMALL HELPERS =====
+    // Ek icon ko canvas pe draw karta hai
+    function drawIcon(icon) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 8;
+      canvas.height = 8;
+      const ctx = canvas.getContext("2d");
+      icon.rows.forEach((row, y) => {
+        for (let x = 0; x < row.length; x++) {
+          const color = icon.colors[row[x]];
+          if (color) {
+            ctx.fillStyle = color;
+            ctx.fillRect(x, y, 1, 1);
+          }
+        }
+      });
+      return canvas;
+    }
+
+    function addMessage(text, sender) {
+      const div = document.createElement("div");
+      div.className = "msg " + sender;
+      div.textContent = text;
+      messagesDiv.appendChild(div);
+      messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    }
+
+    function showOptions(items) {
+      optionsDiv.innerHTML = "";
+      items.forEach(item => {
+        const btn = document.createElement("button");
+        btn.className = "option-btn";
+        btn.appendChild(drawIcon(ICONS[item.icon]));
+        btn.appendChild(document.createTextNode(item.label));
+        btn.addEventListener("click", () => chooseOption(item.label));
+        optionsDiv.appendChild(btn);
+      });
+    }
+
+    function clearOptions() {
+      optionsDiv.innerHTML = "";
+    }
+
+    function setInputEnabled(enabled) {
+      input.disabled = !enabled;
+      sendBtn.disabled = !enabled;
+    }
+
+    // ===== 5. QUESTION FLOW =====
+    function askQuestion() {
+      if (current >= questions.length) {
+        stage = "done";
+        const avg = answered ? (totalScore / answered).toFixed(1) : "0.0";
+        addMessage("Done! Your average score is " + avg + " out of 5. Refresh the page to practice again.", "bot");
+        setInputEnabled(false);
+        return;
+      }
+      addMessage("Question " + (current + 1) + " of " + questions.length + ": " + questions[current], "bot");
+    }
+
+    function startPractice(mode) {
+      const base = mode === "Internship" ? internshipQuestions : placementQuestions;
+      // Resume hai to pehla question resume wala hoga
+      questions = resumeText ? [RESUME_QUESTION].concat(base) : base.slice();
+      current = 0;
+      totalScore = 0;
+      answered = 0;
+      stage = "practice";
+      clearOptions();
+
+      let intro = "Nice, let's practice for " + mode.toLowerCase() + ". Answer like you would in a real interview. Type 'hint' if you're stuck, or 'next' to skip.";
+      if (resumeText) {
+        intro += " Your resume question comes first.";
+      }
+      addMessage(intro, "bot");
+      askQuestion();
+    }
+
+    // Button click
+    function chooseOption(label) {
+      if (label === RESUME_ITEM.label) {
+        resumeInput.click(); // file picker khulega
+        return;
+      }
+      addMessage(label, "user");
+      startPractice(label);
+    }
+
+    // ===== 6. RESUME UPLOAD =====
+    resumeInput.addEventListener("change", function () {
+      const file = resumeInput.files[0];
+      resumeInput.value = "";
+      if (!file) return;
+
+      if (!file.name.toLowerCase().endsWith(".txt")) {
+        addMessage("Only .txt please. Copy your resume text into Notepad and save it as resume.txt.", "bot");
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        resumeText = e.target.result;
+        const words = resumeText.trim().split(/\s+/).filter(w => w.length > 0).length;
+
+        // Simple checks, jo resume mein missing ho sakta hai
+        const tips = [];
+        if (words < 100) tips.push("It's a bit short. Add more detail about projects and skills.");
+        if (!/\d/.test(resumeText)) tips.push("Add numbers to projects, like users, speed-up %, or scores.");
+        if (!/project/i.test(resumeText)) tips.push("Add a 'Projects' section.");
+
+        addMessage("Uploaded: " + file.name, "user");
+        let reply = "Got it, resume loaded (" + words + " words).";
+        reply += tips.length ? "\nTips:\n- " + tips.join("\n- ") : "\nLooks solid!";
+        reply += "\n\nNow pick what you're prepping for.";
+        addMessage(reply, "bot");
+        showOptions(MODE_ITEMS);
+      };
+      reader.readAsText(file);
+    });
+
+    // ===== 7. ANSWER CHECK =====
+    // Bas keyword aur pattern matching hai, real AI nahi. Presentation ke time ye zaroor bolna.
+    function evaluate(answer) {
+      const words = answer.split(/\s+/).filter(w => w.length > 0).length;
+
+      const checks = [
+        {
+          name: "Length",
+          pass: words >= 40 && words <= 180,
+          tip: words < 40
+            ? "Too short. Aim for 60 to 120 words (about one minute spoken)."
+            : "Too long. Try to keep it under about 150 words."
+        },
+        {
+          name: "Situation (when/where)",
+          pass: /\b(when|during|while|once|last (year|semester|summer)|in my (college|class|project|internship|team))\b/i.test(answer),
+          tip: "Start by setting the scene: when and where did this happen?"
+        },
+        {
+          name: "Task (your responsibility)",
+          pass: /\b(my role|my job|my task|my goal|my responsibility|responsible for|had to|needed to|was asked to)\b/i.test(answer),
+          tip: "Say what you were responsible for or what the goal was."
+        },
+        {
+          name: "Action (what you did)",
+          pass: /\bI\s+(built|designed|led|created|wrote|decided|implemented|developed|organized|planned|started|took|set up|suggested|handled|fixed|solved|learned|researched|asked|coordinated)\b/i.test(answer),
+          tip: "Describe the steps YOU took. Use 'I' for your own actions."
+        },
+        {
+          name: "Result (outcome)",
+          pass: /\b(result|results|outcome|finally|eventually|resulted|led to|increased|reduced|improved|saved|achieved)\b|\d/i.test(answer),
+          tip: "End with the outcome. A number or a clear change makes it stronger."
+        }
+      ];
+
+      let score = 0;
+      const lines = [];
+      checks.forEach(c => {
+        if (c.pass) {
+          score++;
+          lines.push("✓ " + c.name);
+        } else {
+          lines.push("✗ " + c.name + ": " + c.tip);
+        }
+      });
+
+      // Extra notes (score mein nahi)
+      const iCount = (answer.match(/\bI\b/g) || []).length;
+      const weCount = (answer.match(/\b(we|our|us)\b/gi) || []).length;
+      if (weCount > iCount) {
+        lines.push("Note: you said 'we' more than 'I'. Interviewers want to hear your own part.");
+      }
+      const fillers = (answer.match(/\b(um|uh|basically|actually|you know)\b/gi) || []).length;
+      if (fillers >= 3) {
+        lines.push("Note: " + fillers + " filler words (um, basically...). A short pause is better.");
+      }
+
+      return {
+        score: score,
+        text: "Score: " + score + "/5\n" + lines.join("\n")
+      };
+    }
+
+    // ===== 8. WHAT THE USER TYPES =====
+    function handleInput() {
+      const text = input.value.trim();
+      if (text === "") return;
+
+      addMessage(text, "user");
+      input.value = "";
+
+      if (stage === "mode") {
+        addMessage("Pick one of the buttons above first.", "bot");
+        return;
+      }
+      if (stage === "done") return;
+
+      const command = text.toLowerCase();
+
+      if (command === "hint") {
+        addMessage("STAR = Situation, Task, Action, Result. Spend most of your time on Action.", "bot");
+        return;
+      }
+
+      if (command === "next") {
+        current++;
+        askQuestion();
+        return;
+      }
+
+      // Warna ye answer hai
+      const result = evaluate(text);
+      totalScore += result.score;
+      answered++;
+      addMessage(result.text, "bot");
+
+      current++;
+      askQuestion();
+    }
+
+    // ===== 9. BACKGROUND ORBS =====
+    function makeOrbs(count) {
+      for (let i = 0; i < count; i++) {
+        const orb = document.createElement("div");
+        orb.className = "orb";
+        orb.style.left = (Math.random() * 100) + "vw";
+        orb.style.animationDuration = (6 + Math.random() * 8) + "s";
+        orb.style.animationDelay = (-Math.random() * 10) + "s";
+        document.body.appendChild(orb);
+      }
+    }
+
+    // ===== 10. EVENTS =====
+    sendBtn.addEventListener("click", handleInput);
+    input.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") handleInput();
+    });
+
+    // ===== 11. START =====
+    document.getElementById("title-icon").appendChild(drawIcon(ICONS.grass));
+    makeOrbs(12);
+    addMessage("Hey! I'm your HR interview bot. Let's get you ready.", "bot");
+    addMessage("First, what are you preparing for? You can also upload your resume (.txt) so I can ask about your own projects.", "bot");
+    showOptions(MODE_ITEMS.concat([RESUME_ITEM]));
+  </script>
+</body>
+</html>
