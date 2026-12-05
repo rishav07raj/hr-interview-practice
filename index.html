@@ -137,7 +137,7 @@
     .bot  { background: #373737; color: #fff; align-self: flex-start; box-shadow: inset 2px 2px 0 #555; }
     .user { background: #4d7f2e; color: #fff; align-self: flex-end; }
 
-    /* ---- option buttons with icons ---- */
+    /* ---- option buttons ---- */
     #options {
       display: flex;
       flex-wrap: wrap;
@@ -149,7 +149,7 @@
       display: flex;
       align-items: center;
       gap: 8px;
-      text-transform: uppercase;
+      text-align: left;
     }
 
     /* ---- regular buttons (Minecraft-style grey) ---- */
@@ -187,7 +187,6 @@
     }
     #user-input:focus { border-color: #fff; }
     #user-input::placeholder { color: #888; }
-    #user-input:disabled { opacity: 0.5; }
 
     @media (prefers-reduced-motion: reduce) {
       .cloud, .msg { animation: none; }
@@ -209,7 +208,7 @@
     <div id="messages"></div>
     <div id="options"></div>
     <div id="input-area">
-      <input type="text" id="user-input" placeholder="type here..." autocomplete="off">
+      <input type="text" id="user-input" placeholder="type an answer, or 'next' / 'hint'" autocomplete="off">
       <button id="send-btn">SEND</button>
     </div>
     <input type="file" id="resume-file" accept=".txt" hidden>
@@ -217,7 +216,7 @@
 
   <script>
     // ===== 1. PIXEL ICONS =====
-    // Har icon 8x8 ka grid hai. Letter ka color neeche palette mein hai.
+    // Har icon 8x8 grid hai. Letters ka color palette mein hai.
     const ICONS = {
       grass: {
         rows: [
@@ -260,47 +259,211 @@
       }
     };
 
-    // ===== 2. QUESTIONS =====
-    // Yahan questions badal sakte ho. Placement ke liye normal behavioural questions hain.
-    const placementQuestions = [
-      "Describe a time you worked in a team and disagreed with someone. How did you handle it?",
-      "Tell me about a project you are proud of. What was your role?",
-      "Describe a time you made a mistake. What did you learn from it?",
-      "Tell me about a time you had to learn something new quickly."
+    // ===== 2. MENU CHOICES =====
+    const TRACKS = [
+      { label: "HR", icon: "paper" },
+      { label: "Technical", icon: "diamond" },
+      { label: "Coding", icon: "grass" },
+      { label: "Aptitude", icon: "paper" }
     ];
+    const BRANCHES = ["CSE", "ECE", "EEE", "Mechanical", "Civil"];
+    const LEVELS = ["Easy", "Medium", "Hard"];
+    const RESUME_LABEL = "Upload resume";
 
-    const internshipQuestions = [
-      "Tell me about a project from college that you built. What did you do yourself?",
-      "Describe a time you had to learn a new tool or language quickly for a task.",
-      "Describe a time you had to meet a tight deadline. How did you manage it?",
-      "Describe a time you received feedback you did not agree with. How did you respond?"
-    ];
+    // ===== 3. QUESTION BANK =====
+    // Naya question add karna ho to bas ek nayi line daal do.
+    // Behavioural (HR) questions: STAR method se check hote hain.
+    const HR_QUESTIONS = {
+      Easy: [
+        "Tell me about a time you worked in a team. What was your part?",
+        "Describe a time you made a mistake. What did you learn from it?",
+        "Tell me about a time you had to learn something new quickly.",
+        "Describe a time you helped a friend or classmate with a problem."
+      ],
+      Medium: [
+        "Describe a time you disagreed with a teammate. How did you resolve it?",
+        "Tell me about a project you are proud of. What was your role?",
+        "Describe a time you had to meet a tight deadline. How did you manage it?",
+        "Tell me about a time you received feedback you did not agree with. How did you respond?"
+      ],
+      Hard: [
+        "Tell me about a time you led a team without formal authority.",
+        "Describe a situation where you had to make a decision with incomplete information.",
+        "Tell me about a time a project failed. What did you do next?",
+        "Describe a time you had to convince others to change their approach."
+      ]
+    };
 
     const RESUME_QUESTION = "Pick the most important project on your resume and walk me through it using the STAR method.";
 
-    // Buttons jo screen pe dikhte hain
-    const MODE_ITEMS = [
-      { label: "Internship", icon: "grass" },
-      { label: "Placement", icon: "diamond" }
-    ];
-    const RESUME_ITEM = { label: "Upload my resume", icon: "paper" };
+    // Technical: [question, keywords]. Keyword ka matlab answer mein wo term hona chahiye.
+    const TECH = {
+      CSE: {
+        Easy: [
+          ["What is the difference between a process and a thread?", ["memory", "shared", "lightweight", "context switch"]],
+          ["What is normalization in DBMS and why is it used?", ["redundancy", "anomaly", "normal form", "insert"]],
+          ["What is the difference between an array and a linked list?", ["contiguous", "pointer", "random access", "insertion"]],
+          ["What is the difference between a stack and a queue?", ["lifo", "fifo", "push", "pop"]]
+        ],
+        Medium: [
+          ["Explain deadlock and its four necessary conditions.", ["mutual exclusion", "hold and wait", "preemption", "circular wait"]],
+          ["What is the difference between TCP and UDP?", ["connection", "reliable", "handshake", "faster"]],
+          ["Explain the ACID properties in databases.", ["atomicity", "consistency", "isolation", "durability"]],
+          ["What is the difference between SQL DELETE and TRUNCATE?", ["where", "rollback", "faster", "all rows"]]
+        ],
+        Hard: [
+          ["Explain how virtual memory works, including paging and page faults.", ["page table", "page fault", "frame", "swap"]],
+          ["Why do databases use B-trees instead of binary search trees?", ["disk", "balanced", "branching", "height"]],
+          ["Explain how a hash table handles collisions.", ["chaining", "open addressing", "linear probing", "load factor"]],
+          ["Explain the difference between a mutex and a semaphore.", ["ownership", "counter", "binary", "signal"]]
+        ]
+      },
+      ECE: {
+        Easy: [
+          ["What is the difference between analog and digital signals?", ["continuous", "discrete", "sampling", "noise"]],
+          ["What is a diode and where is it used?", ["one direction", "forward", "reverse", "rectifier"]],
+          ["What does a transistor do?", ["amplifier", "switch", "base", "collector"]],
+          ["What is an op-amp and what is it used for?", ["amplifier", "inverting", "differential", "gain"]]
+        ],
+        Medium: [
+          ["What is the Nyquist sampling theorem?", ["twice", "sampling rate", "aliasing", "bandwidth"]],
+          ["What is the difference between a multiplexer and a demultiplexer?", ["select", "input", "output", "many"]],
+          ["Why is modulation needed in communication?", ["carrier", "antenna", "frequency", "signal"]],
+          ["What is the difference between AM and FM?", ["amplitude", "frequency", "noise", "bandwidth"]]
+        ],
+        Hard: [
+          ["Explain how a PLL works.", ["phase detector", "loop filter", "vco", "lock"]],
+          ["What are the differences between FIR and IIR filters?", ["feedback", "stable", "impulse response", "linear phase"]],
+          ["Explain CMOS logic and why it consumes less power.", ["pmos", "nmos", "static", "complementary"]],
+          ["What is the purpose of a Fourier transform in signal processing?", ["frequency domain", "spectrum", "time domain", "sinusoid"]]
+        ]
+      },
+      EEE: {
+        Easy: [
+          ["State Ohm's law and explain each term.", ["voltage", "current", "resistance", "proportional"]],
+          ["What is the difference between AC and DC?", ["direction", "frequency", "sine", "constant"]],
+          ["What is the function of a transformer?", ["turns", "induction", "step up", "step down"]],
+          ["What is the difference between a fuse and a circuit breaker?", ["reset", "replace", "overload", "current"]]
+        ],
+        Medium: [
+          ["Explain Kirchhoff's current and voltage laws.", ["node", "loop", "conservation", "sum"]],
+          ["What is power factor and why does it matter?", ["reactive", "real power", "apparent", "losses"]],
+          ["How does a three-phase induction motor work?", ["rotating magnetic field", "slip", "stator", "rotor"]],
+          ["What is earthing and why is it important?", ["safety", "fault", "ground", "current"]]
+        ],
+        Hard: [
+          ["Explain how a MOSFET works as a switch.", ["gate", "threshold", "drain", "channel"]],
+          ["What causes harmonics in power systems and how can they be reduced?", ["non-linear", "filter", "distortion", "load"]],
+          ["What is the difference between a synchronous generator and an induction generator?", ["rotor", "excitation", "slip", "speed"]],
+          ["What is a PWM signal and where is it used?", ["duty cycle", "frequency", "motor", "average voltage"]]
+        ]
+      },
+      Mechanical: {
+        Easy: [
+          ["What is the first law of thermodynamics?", ["energy", "conserved", "heat", "work"]],
+          ["What is the difference between stress and strain?", ["force", "area", "deformation", "ratio"]],
+          ["How does a gear drive differ from a belt drive?", ["slip", "teeth", "gear ratio", "pulley"]],
+          ["What is the difference between a heat engine and a refrigerator?", ["work", "heat", "cycle", "cooling"]]
+        ],
+        Medium: [
+          ["Explain the Carnot cycle.", ["isothermal", "adiabatic", "reversible", "efficiency"]],
+          ["What is the difference between brittle and ductile materials?", ["fracture", "plastic", "elongation", "yield"]],
+          ["What is the purpose of a flywheel?", ["energy", "smooth", "inertia", "fluctuation"]],
+          ["What is the difference between welding and brazing?", ["melting", "filler", "temperature", "joint"]]
+        ],
+        Hard: [
+          ["Explain the Otto cycle and what affects its efficiency.", ["compression ratio", "constant volume", "adiabatic", "efficiency"]],
+          ["What is fatigue failure and how do engineers prevent it?", ["cyclic", "endurance", "crack", "design"]],
+          ["How does a centrifugal pump work?", ["impeller", "centrifugal", "pressure", "casing"]],
+          ["What is the difference between a turbine and a compressor?", ["energy", "pressure", "rotor", "work"]]
+        ]
+      },
+      Civil: {
+        Easy: [
+          ["What is the difference between cement and concrete?", ["binder", "aggregate", "water", "paste"]],
+          ["What is a beam and what loads does it carry?", ["bending", "support", "shear", "moment"]],
+          ["What is surveying and why is it important?", ["measure", "map", "distance", "angle"]],
+          ["What is a retaining wall used for?", ["soil", "pressure", "slope", "support"]]
+        ],
+        Medium: [
+          ["What is the difference between shallow and deep foundations?", ["depth", "bearing", "pile", "soil"]],
+          ["What is the slump test and what does it tell you?", ["workability", "cone", "consistency", "slump"]],
+          ["Explain bending moment and shear force.", ["beam", "section", "moment", "shear"]],
+          ["What is the difference between a column and a beam?", ["vertical", "horizontal", "compression", "bending"]]
+        ],
+        Hard: [
+          ["What factors affect the strength of concrete?", ["water-cement", "curing", "aggregate", "compaction"]],
+          ["What is the difference between working stress and limit state design?", ["safety factor", "ultimate", "serviceability", "limit state"]],
+          ["How does soil consolidation affect settlement of a building?", ["pore water", "compression", "drainage", "settlement"]],
+          ["Explain how reinforced concrete works.", ["tension", "compression", "steel", "bond"]]
+        ]
+      }
+    };
 
-    // ===== 3. PAGE ELEMENTS AND STATE =====
+    // Coding: [question, keywords]. Complexity bhi check hoti hai (O(...)).
+    const CODING = {
+      Easy: [
+        ["Explain how you would reverse a string. What is its time complexity?", ["two pointer", "swap", "reverse", "loop"]],
+        ["Explain how you would find the largest element in an array.", ["loop", "compare", "maximum", "traverse"]],
+        ["Explain how you would check whether a number is prime.", ["divisor", "square root", "modulo", "loop"]],
+        ["Explain how you would count the vowels in a string.", ["loop", "vowel", "check", "count"]]
+      ],
+      Medium: [
+        ["Given an array and a target, find two numbers that add up to the target. Explain your approach.", ["hash", "map", "complement", "dictionary"]],
+        ["Explain how you would detect a cycle in a linked list.", ["fast", "slow", "pointer", "floyd"]],
+        ["Explain how you would check whether two strings are anagrams.", ["sort", "frequency", "count", "hash"]],
+        ["Explain how you would find the first non-repeating character in a string.", ["frequency", "hash", "map", "count"]]
+      ],
+      Hard: [
+        ["Explain how you would find the k-th largest element in an array.", ["heap", "quickselect", "partition", "sort"]],
+        ["Explain how you would find the shortest path in an unweighted graph.", ["bfs", "queue", "visited", "level"]],
+        ["Explain how you would check whether a binary tree is balanced.", ["height", "recursion", "subtree", "difference"]],
+        ["Explain how you would merge two sorted arrays into one sorted array.", ["two pointer", "merge", "compare", "sorted"]]
+      ]
+    };
+
+    // Aptitude: MCQ. answer = sahi option ka index (0 se shuru).
+    const APTITUDE = {
+      Easy: [
+        { q: "A train 120 m long crosses a pole in 6 seconds. What is its speed?", options: ["10 m/s", "20 m/s", "12 m/s", "15 m/s"], answer: 1, explain: "Speed = distance / time = 120 / 6 = 20 m/s." },
+        { q: "What is 15% of 240?", options: ["30", "36", "40", "24"], answer: 1, explain: "0.15 x 240 = 36." },
+        { q: "Find the odd one out: 2, 5, 9, 11", options: ["2", "5", "9", "11"], answer: 2, explain: "9 is not a prime number. The others are." },
+        { q: "If 4 pens cost Rs 60, what do 7 pens cost?", options: ["Rs 95", "Rs 105", "Rs 110", "Rs 120"], answer: 1, explain: "One pen = Rs 15, so 7 pens = Rs 105." }
+      ],
+      Medium: [
+        { q: "A can finish a work in 10 days and B in 15 days. How many days together?", options: ["6 days", "12 days", "8 days", "25 days"], answer: 0, explain: "1/10 + 1/15 = 1/6, so 6 days." },
+        { q: "Pipe A fills a tank in 4 hours and pipe B empties it in 6 hours. Both are open. How long to fill it?", options: ["12 hours", "10 hours", "8 hours", "24 hours"], answer: 0, explain: "Net rate = 1/4 - 1/6 = 1/12, so 12 hours." },
+        { q: "Find the next number: 2, 6, 12, 20, 30, ?", options: ["36", "40", "42", "48"], answer: 2, explain: "Differences go 4, 6, 8, 10, 12. So the next number is 42." },
+        { q: "What is the average of 12, 18, 30 and 40?", options: ["20", "25", "24", "22"], answer: 1, explain: "Sum = 100, divided by 4 = 25." }
+      ],
+      Hard: [
+        { q: "A boat goes 12 km upstream in 3 hours and 12 km downstream in 2 hours. What is the boat's speed in still water?", options: ["4 km/h", "5 km/h", "6 km/h", "7 km/h"], answer: 1, explain: "Upstream = 4 km/h, downstream = 6 km/h. Boat speed = (4 + 6) / 2 = 5 km/h." },
+        { q: "How many 3-digit numbers are divisible by 7?", options: ["128", "129", "142", "143"], answer: 0, explain: "From 105 (7 x 15) to 994 (7 x 142): 142 - 15 + 1 = 128." },
+        { q: "Statements: All roses are flowers. Some flowers fade. Conclusion: Some roses fade. Does the conclusion follow?", options: ["It follows", "It does not follow", "Only if roses are red", "Cannot be said"], answer: 1, explain: "The fading flowers may contain no roses, so the conclusion does not necessarily follow." },
+        { q: "Two numbers are in the ratio 3:5 and their sum is 96. What is the smaller number?", options: ["36", "48", "54", "60"], answer: 0, explain: "3k + 5k = 96, so k = 12. Smaller = 3 x 12 = 36." }
+      ]
+    };
+
+    // ===== 4. PAGE ELEMENTS AND STATE =====
     const messagesDiv = document.getElementById("messages");
     const optionsDiv = document.getElementById("options");
     const input = document.getElementById("user-input");
     const sendBtn = document.getElementById("send-btn");
     const resumeInput = document.getElementById("resume-file");
 
-    let stage = "mode";   // "mode" (choose), "practice", or "done"
-    let questions = [];
-    let current = 0;      // kaunse question pe hain
-    let totalScore = 0;
+    let stage = "track";     // track, branch, level, answer, mcq, after
+    let track = "";
+    let branch = "";
+    let level = "";
+    let pool = [];           // is session ke saare questions
+    let usedIdx = new Set(); // kaunse questions ho chuke hain
+    let currentQ = null;
+    let qNumber = 0;
     let answered = 0;
-    let resumeText = "";  // upload ki hui resume ka text
+    let totalScore = 0;
+    let resumeText = "";
 
-    // ===== 4. SMALL HELPERS =====
-    // Ek icon ko canvas pe draw karta hai
+    // ===== 5. HELPERS =====
     function drawIcon(icon) {
       const canvas = document.createElement("canvas");
       canvas.width = 8;
@@ -326,14 +489,15 @@
       messagesDiv.scrollTop = messagesDiv.scrollHeight;
     }
 
+    // items: [{ label, icon (optional), action }]
     function showOptions(items) {
       optionsDiv.innerHTML = "";
       items.forEach(item => {
         const btn = document.createElement("button");
         btn.className = "option-btn";
-        btn.appendChild(drawIcon(ICONS[item.icon]));
+        if (item.icon) btn.appendChild(drawIcon(ICONS[item.icon]));
         btn.appendChild(document.createTextNode(item.label));
-        btn.addEventListener("click", () => chooseOption(item.label));
+        btn.addEventListener("click", item.action);
         optionsDiv.appendChild(btn);
       });
     }
@@ -342,88 +506,161 @@
       optionsDiv.innerHTML = "";
     }
 
-    function setInputEnabled(enabled) {
-      input.disabled = !enabled;
-      sendBtn.disabled = !enabled;
+    function countWords(text) {
+      return text.trim().split(/\s+/).filter(w => w.length > 0).length;
     }
 
-    // ===== 5. QUESTION FLOW =====
-    function askQuestion() {
-      if (current >= questions.length) {
-        stage = "done";
-        const avg = answered ? (totalScore / answered).toFixed(1) : "0.0";
-        addMessage("Done! Your average score is " + avg + " out of 5. Refresh the page to practice again.", "bot");
-        setInputEnabled(false);
-        return;
-      }
-      addMessage("Question " + (current + 1) + " of " + questions.length + ": " + questions[current], "bot");
+    function metaLabel() {
+      return track + (track === "Technical" ? " · " + branch : "") + " · " + level;
     }
 
-    function startPractice(mode) {
-      const base = mode === "Internship" ? internshipQuestions : placementQuestions;
-      // Resume hai to pehla question resume wala hoga
-      questions = resumeText ? [RESUME_QUESTION].concat(base) : base.slice();
-      current = 0;
-      totalScore = 0;
-      answered = 0;
-      stage = "practice";
+    function recordScore(s) {
+      answered++;
+      totalScore += s;
+    }
+
+    function averageText() {
+      if (!answered) return "";
+      return "Average so far: " + (totalScore / answered).toFixed(1) + "/5 (" + answered + " answered)";
+    }
+
+    // ===== 6. MENUS: TRACK -> BRANCH -> LEVEL =====
+    function showTrackMenu() {
+      stage = "track";
+      currentQ = null;
       clearOptions();
-
-      let intro = "Nice, let's practice for " + mode.toLowerCase() + ". Answer like you would in a real interview. Type 'hint' if you're stuck, or 'next' to skip.";
-      if (resumeText) {
-        intro += " Your resume question comes first.";
-      }
-      addMessage(intro, "bot");
-      askQuestion();
+      addMessage("What do you want to practice?", "bot");
+      const items = TRACKS.map(t => ({
+        label: t.label,
+        icon: t.icon,
+        action: () => pickTrack(t.label)
+      }));
+      items.push({ label: RESUME_LABEL, icon: "paper", action: () => resumeInput.click() });
+      showOptions(items);
     }
 
-    // Button click
-    function chooseOption(label) {
-      if (label === RESUME_ITEM.label) {
-        resumeInput.click(); // file picker khulega
-        return;
+    function pickTrack(t) {
+      addMessage(t, "user");
+      track = t;
+      if (t === "Technical") {
+        showBranchMenu();
+      } else {
+        showLevelMenu();
       }
-      addMessage(label, "user");
-      startPractice(label);
     }
 
-    // ===== 6. RESUME UPLOAD =====
-    resumeInput.addEventListener("change", function () {
-      const file = resumeInput.files[0];
-      resumeInput.value = "";
-      if (!file) return;
+    function showBranchMenu() {
+      stage = "branch";
+      clearOptions();
+      addMessage("Which branch?", "bot");
+      showOptions(BRANCHES.map(b => ({ label: b, action: () => pickBranch(b) })));
+    }
 
-      if (!file.name.toLowerCase().endsWith(".txt")) {
-        addMessage("Only .txt please. Copy your resume text into Notepad and save it as resume.txt.", "bot");
-        return;
+    function pickBranch(b) {
+      addMessage(b, "user");
+      branch = b;
+      showLevelMenu();
+    }
+
+    function showLevelMenu() {
+      stage = "level";
+      clearOptions();
+      addMessage("How hard should it be?", "bot");
+      showOptions(LEVELS.map(l => ({ label: l, action: () => pickLevel(l) })));
+    }
+
+    function pickLevel(l) {
+      addMessage(l, "user");
+      level = l;
+      startSession();
+    }
+
+    // ===== 7. SESSION =====
+    function buildPool() {
+      if (track === "HR") {
+        const list = HR_QUESTIONS[level].map(q => ({ type: "hr", q: q }));
+        return resumeText ? [{ type: "hr", q: RESUME_QUESTION }].concat(list) : list;
+      }
+      if (track === "Coding") {
+        return CODING[level].map(([q, keys]) => ({ type: "open", q: q, keys: keys, complexity: true }));
+      }
+      if (track === "Aptitude") {
+        return APTITUDE[level].map(item => Object.assign({ type: "mcq" }, item));
+      }
+      return TECH[branch][level].map(([q, keys]) => ({ type: "open", q: q, keys: keys, complexity: false }));
+    }
+
+    function startSession() {
+      pool = buildPool();
+      usedIdx = new Set();
+      qNumber = 0;
+      answered = 0;
+      totalScore = 0;
+      addMessage("Okay, " + metaLabel() + ". " + pool.length + " questions in this set. Answer in the box, or use the buttons. Type 'next' to skip.", "bot");
+      askNext();
+    }
+
+    // Random question, jo ab tak nahi aaya
+    function askNext() {
+      clearOptions();
+      if (usedIdx.size >= pool.length) {
+        usedIdx = new Set();
+        addMessage("That's all of these for now. Shuffling and starting again.", "bot");
       }
 
-      const reader = new FileReader();
-      reader.onload = function (e) {
-        resumeText = e.target.result;
-        const words = resumeText.trim().split(/\s+/).filter(w => w.length > 0).length;
+      let idx;
+      do {
+        idx = Math.floor(Math.random() * pool.length);
+      } while (usedIdx.has(idx));
+      usedIdx.add(idx);
 
-        // Simple checks, jo resume mein missing ho sakta hai
-        const tips = [];
-        if (words < 100) tips.push("It's a bit short. Add more detail about projects and skills.");
-        if (!/\d/.test(resumeText)) tips.push("Add numbers to projects, like users, speed-up %, or scores.");
-        if (!/project/i.test(resumeText)) tips.push("Add a 'Projects' section.");
+      currentQ = pool[idx];
+      qNumber++;
+      addMessage("Q" + qNumber + " (" + metaLabel() + "): " + currentQ.q, "bot");
 
-        addMessage("Uploaded: " + file.name, "user");
-        let reply = "Got it, resume loaded (" + words + " words).";
-        reply += tips.length ? "\nTips:\n- " + tips.join("\n- ") : "\nLooks solid!";
-        reply += "\n\nNow pick what you're prepping for.";
-        addMessage(reply, "bot");
-        showOptions(MODE_ITEMS);
-      };
-      reader.readAsText(file);
-    });
+      if (currentQ.type === "mcq") {
+        stage = "mcq";
+        const items = currentQ.options.map((opt, i) => ({ label: opt, action: () => answerMcq(i) }));
+        items.push({ label: "Skip", action: askNext });
+        showOptions(items);
+      } else {
+        stage = "answer";
+        showOptions([
+          { label: "Hint", action: giveHint },
+          { label: "Skip", action: askNext }
+        ]);
+      }
+    }
 
-    // ===== 7. ANSWER CHECK =====
-    // Bas keyword aur pattern matching hai, real AI nahi. Presentation ke time ye zaroor bolna.
-    function evaluate(answer) {
-      const words = answer.split(/\s+/).filter(w => w.length > 0).length;
+    function showAfterButtons() {
+      stage = "after";
+      showOptions([
+        { label: "Next question", action: askNext },
+        { label: "Change level", action: showLevelMenu },
+        { label: "Change topic", action: showTrackMenu }
+      ]);
+    }
 
+    function giveHint() {
+      if (!currentQ) {
+        addMessage("Pick a topic first.", "bot");
+        return;
+      }
+      if (currentQ.type === "hr") {
+        addMessage("STAR = Situation, Task, Action, Result. Spend most of your time on Action.", "bot");
+      } else if (currentQ.type === "open") {
+        addMessage("Think about: " + currentQ.keys.slice(0, 3).join(", ") + ".", "bot");
+      } else {
+        addMessage("Do a quick rough calculation first, then check the options.", "bot");
+      }
+    }
+
+    // ===== 8. CHECKING ANSWERS =====
+    // Note: ye AI nahi hai. Keywords aur patterns check karta hai.
+
+    // HR answers: STAR method
+    function scoreStar(text) {
+      const words = countWords(text);
       const checks = [
         {
           name: "Length",
@@ -434,22 +671,22 @@
         },
         {
           name: "Situation (when/where)",
-          pass: /\b(when|during|while|once|last (year|semester|summer)|in my (college|class|project|internship|team))\b/i.test(answer),
+          pass: /\b(when|during|while|once|last (year|semester|summer)|in my (college|class|project|internship|team))\b/i.test(text),
           tip: "Start by setting the scene: when and where did this happen?"
         },
         {
           name: "Task (your responsibility)",
-          pass: /\b(my role|my job|my task|my goal|my responsibility|responsible for|had to|needed to|was asked to)\b/i.test(answer),
+          pass: /\b(my role|my job|my task|my goal|my responsibility|responsible for|had to|needed to|was asked to)\b/i.test(text),
           tip: "Say what you were responsible for or what the goal was."
         },
         {
           name: "Action (what you did)",
-          pass: /\bI\s+(built|designed|led|created|wrote|decided|implemented|developed|organized|planned|started|took|set up|suggested|handled|fixed|solved|learned|researched|asked|coordinated)\b/i.test(answer),
+          pass: /\bI\s+(built|designed|led|created|wrote|decided|implemented|developed|organized|planned|started|took|set up|suggested|handled|fixed|solved|learned|researched|asked|coordinated)\b/i.test(text),
           tip: "Describe the steps YOU took. Use 'I' for your own actions."
         },
         {
           name: "Result (outcome)",
-          pass: /\b(result|results|outcome|finally|eventually|resulted|led to|increased|reduced|improved|saved|achieved)\b|\d/i.test(answer),
+          pass: /\b(result|results|outcome|finally|eventually|resulted|led to|increased|reduced|improved|saved|achieved)\b|\d/i.test(text),
           tip: "End with the outcome. A number or a clear change makes it stronger."
         }
       ];
@@ -465,61 +702,134 @@
         }
       });
 
-      // Extra notes (score mein nahi)
-      const iCount = (answer.match(/\bI\b/g) || []).length;
-      const weCount = (answer.match(/\b(we|our|us)\b/gi) || []).length;
+      const iCount = (text.match(/\bI\b/g) || []).length;
+      const weCount = (text.match(/\b(we|our|us)\b/gi) || []).length;
       if (weCount > iCount) {
         lines.push("Note: you said 'we' more than 'I'. Interviewers want to hear your own part.");
       }
-      const fillers = (answer.match(/\b(um|uh|basically|actually|you know)\b/gi) || []).length;
+      const fillers = (text.match(/\b(um|uh|basically|actually|you know)\b/gi) || []).length;
       if (fillers >= 3) {
         lines.push("Note: " + fillers + " filler words (um, basically...). A short pause is better.");
       }
 
-      return {
-        score: score,
-        text: "Score: " + score + "/5\n" + lines.join("\n")
-      };
+      return { score: score, text: "Score: " + score + "/5\n" + lines.join("\n") };
     }
 
-    // ===== 8. WHAT THE USER TYPES =====
+    // Technical / Coding answers: keywords + example ya complexity
+    function scoreOpen(text, q) {
+      const words = countWords(text);
+      const found = q.keys.filter(k => text.toLowerCase().includes(k.toLowerCase()));
+      const lines = [];
+      let score = 0;
+
+      if (words >= 25) {
+        score++;
+        lines.push("✓ Length is fine");
+      } else {
+        lines.push("✗ Length: too short. Explain in 3 to 5 sentences.");
+      }
+
+      score += Math.min(3, found.length);
+      if (found.length > 0) {
+        lines.push("✓ Key points covered: " + found.length + " of " + q.keys.length);
+      } else {
+        lines.push("✗ Key points: none found. Use the main terms of this topic.");
+      }
+
+      if (q.complexity) {
+        if (/o\(/i.test(text)) {
+          score++;
+          lines.push("✓ Complexity mentioned");
+        } else {
+          lines.push("✗ Complexity: mention time complexity, like O(n).");
+        }
+      } else {
+        if (/for example|e\.g\.|such as|for instance/i.test(text)) {
+          score++;
+          lines.push("✓ Example given");
+        } else {
+          lines.push("✗ Example: add a small example to make it clear.");
+        }
+      }
+
+      return { score: score, text: "Score: " + score + "/5\n" + lines.join("\n") };
+    }
+
+    function scoreTextAnswer(text) {
+      const result = currentQ.type === "hr" ? scoreStar(text) : scoreOpen(text, currentQ);
+      recordScore(result.score);
+      addMessage(result.text + "\n" + averageText(), "bot");
+      showAfterButtons();
+    }
+
+    // Aptitude: sahi jawab 5, galat 0
+    function answerMcq(i) {
+      clearOptions();
+      const correct = i === currentQ.answer;
+      recordScore(correct ? 5 : 0);
+      let msg = correct
+        ? "Correct! " + currentQ.explain
+        : "Not quite. The answer is " + currentQ.options[currentQ.answer] + ". " + currentQ.explain;
+      msg += "\n" + averageText();
+      addMessage(msg, "bot");
+      showAfterButtons();
+    }
+
+    // ===== 9. WHAT THE USER TYPES =====
     function handleInput() {
       const text = input.value.trim();
       if (text === "") return;
 
       addMessage(text, "user");
       input.value = "";
+      const cmd = text.toLowerCase();
 
-      if (stage === "mode") {
-        addMessage("Pick one of the buttons above first.", "bot");
+      if (cmd === "hint" && currentQ) {
+        giveHint();
         return;
       }
-      if (stage === "done") return;
-
-      const command = text.toLowerCase();
-
-      if (command === "hint") {
-        addMessage("STAR = Situation, Task, Action, Result. Spend most of your time on Action.", "bot");
+      if (cmd === "next" && currentQ) {
+        askNext();
         return;
       }
-
-      if (command === "next") {
-        current++;
-        askQuestion();
+      if (stage === "answer") {
+        scoreTextAnswer(text);
         return;
       }
-
-      // Warna ye answer hai
-      const result = evaluate(text);
-      totalScore += result.score;
-      answered++;
-      addMessage(result.text, "bot");
-
-      current++;
-      askQuestion();
+      addMessage("Please use the buttons above.", "bot");
     }
 
-    // ===== 9. BACKGROUND ORBS =====
+    // ===== 10. RESUME UPLOAD =====
+    resumeInput.addEventListener("change", function () {
+      const file = resumeInput.files[0];
+      resumeInput.value = "";
+      if (!file) return;
+
+      if (!file.name.toLowerCase().endsWith(".txt")) {
+        addMessage("Only .txt please. Copy your resume text into Notepad and save it as resume.txt.", "bot");
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        resumeText = e.target.result;
+        const words = countWords(resumeText);
+
+        const tips = [];
+        if (words < 100) tips.push("It's a bit short. Add more detail about projects and skills.");
+        if (!/\d/.test(resumeText)) tips.push("Add numbers to projects, like users, speed-up %, or scores.");
+        if (!/project/i.test(resumeText)) tips.push("Add a 'Projects' section.");
+
+        addMessage("Uploaded: " + file.name, "user");
+        let reply = "Got it, resume loaded (" + words + " words).";
+        reply += tips.length ? "\nTips:\n- " + tips.join("\n- ") : "\nLooks solid!";
+        reply += "\n\nHR track mein resume wala question bhi aayega. Ab topic chuno.";
+        addMessage(reply, "bot");
+      };
+      reader.readAsText(file);
+    });
+
+    // ===== 11. BACKGROUND ORBS =====
     function makeOrbs(count) {
       for (let i = 0; i < count; i++) {
         const orb = document.createElement("div");
@@ -531,18 +841,17 @@
       }
     }
 
-    // ===== 10. EVENTS =====
+    // ===== 12. EVENTS =====
     sendBtn.addEventListener("click", handleInput);
     input.addEventListener("keydown", function (e) {
       if (e.key === "Enter") handleInput();
     });
 
-    // ===== 11. START =====
+    // ===== 13. START =====
     document.getElementById("title-icon").appendChild(drawIcon(ICONS.grass));
     makeOrbs(12);
     addMessage("Hey! I'm your HR interview bot. Let's get you ready.", "bot");
-    addMessage("First, what are you preparing for? You can also upload your resume (.txt) so I can ask about your own projects.", "bot");
-    showOptions(MODE_ITEMS.concat([RESUME_ITEM]));
+    showTrackMenu();
   </script>
 </body>
 </html>
